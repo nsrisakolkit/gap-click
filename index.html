@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<title>Gap Click</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --fg: #1b1b1b; --muted: #5a5a5a; --card: #ffffff; --line: #d3d0c8;
+    --btn: #eeece7; --accent: #0b5fb8; --accent-fg: #ffffff;
+    --on: #17803a; --silent: #b3261e; --countin: #8a5a00;
+    --dot: #d5d2cb; --dot-lit: #0b5fb8; --dot-one: #d97a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212; --fg: #f2f2f2; --muted: #a9a9a9; --card: #1d1d1d; --line: #393939;
+      --btn: #2a2a2a; --accent: #4c9dff; --accent-fg: #07111e;
+      --on: #4cc76c; --silent: #ff6f61; --countin: #ffb84d;
+      --dot: #3c3c3c; --dot-lit: #4c9dff; --dot-one: #ffb340;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121212; --fg: #f2f2f2; --muted: #a9a9a9; --card: #1d1d1d; --line: #393939;
+    --btn: #2a2a2a; --accent: #4c9dff; --accent-fg: #07111e;
+    --on: #4cc76c; --silent: #ff6f61; --countin: #ffb84d;
+    --dot: #3c3c3c; --dot-lit: #4c9dff; --dot-one: #ffb340;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.3;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 10px 12px 40px; }
+  h1 { font-size: 1rem; margin: 2px 0 8px; color: var(--muted); font-weight: 600; letter-spacing: .03em; }
+  h2 { font-size: .95rem; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+
+  button, select {
+    font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
+    border-radius: 10px; min-height: 48px; min-width: 44px; padding: 0 4px;
+  }
+  button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+           user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button:active { filter: brightness(.92); }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* Status */
+  .status { text-align: center; padding: 14px 10px 12px; }
+  #barLine { font-size: clamp(1.6rem, 8vw, 2.4rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+  #barState { font-size: clamp(2.8rem, 15vw, 4.4rem); font-weight: 800; letter-spacing: .04em; line-height: 1.1; margin: 2px 0 8px; }
+  #barState.on { color: var(--on); }
+  #barState.silent { color: var(--silent); }
+  #barState.countin { color: var(--countin); }
+  #barState.idle { color: var(--muted); }
+  .beats { display: flex; justify-content: center; gap: 10px; min-height: 40px; align-items: center; }
+  .beats.hidden { visibility: hidden; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--dot); border: 3px solid transparent; }
+  .dot.lit { background: var(--dot-lit); }
+  .dot.lit.one { background: var(--dot-one); }
+  .dot.lit.quiet { background: transparent; border-color: var(--dot-lit); }
+
+  #startBtn {
+    width: 100%; min-height: 76px; font-size: 1.8rem; font-weight: 800; letter-spacing: .05em;
+    background: var(--accent); color: var(--accent-fg); border-color: var(--accent); margin-bottom: 12px; border-radius: 14px;
+  }
+  #startBtn.playing { background: var(--silent); border-color: var(--silent); color: #fff; }
+
+  /* Tempo */
+  .bpm { text-align: center; margin-bottom: 8px; }
+  #bpmOut { font-size: clamp(3.8rem, 20vw, 5.5rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .bpm span { font-size: 1.1rem; color: var(--muted); margin-left: 6px; font-weight: 600; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .grid6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .grid5 button, .grid6 button, .grid4 button { min-width: 0; font-size: 1.1rem; }
+  #tapBtn { font-weight: 700; }
+  input[type="range"] { width: 100%; height: 44px; margin: 10px 0 0; accent-color: var(--accent); touch-action: pan-y; }
+
+  .note { color: var(--muted); font-size: .9rem; margin: 8px 0 0; min-height: 1.2em; }
+  .custom { display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .custom.show { display: grid; }
+  .custom label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
+  .custom select { width: 100%; font-size: 1.1rem; }
+
+  /* Toggles */
+  .toggle { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; cursor: pointer; font-size: 1.05rem; }
+  .toggle + .toggle { border-top: 1px solid var(--line); }
+  .toggle input { width: 26px; height: 26px; margin: 0; flex: none; accent-color: var(--accent); }
+  .vol { display: flex; align-items: center; gap: 10px; }
+  .vol input { margin: 0; flex: 1; }
+  .vol output { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+  .help { color: var(--muted); font-size: .85rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gap Click</h1>
+
+  <section class="card status" aria-label="Status">
+    <div id="barLine">Bar –</div>
+    <div id="barState" class="idle">READY</div>
+    <div id="beats" class="beats" aria-hidden="true"></div>
+  </section>
+
+  <button id="startBtn" type="button">START</button>
+
+  <section class="card" aria-label="Tempo">
+    <div class="bpm"><output id="bpmOut">80</output><span>BPM</span></div>
+    <div class="grid5">
+      <button type="button" class="step" data-step="-5" aria-label="Tempo minus 5">−5</button>
+      <button type="button" class="step" data-step="-1" aria-label="Tempo minus 1">−1</button>
+      <button type="button" id="tapBtn">TAP</button>
+      <button type="button" class="step" data-step="1" aria-label="Tempo plus 1">+1</button>
+      <button type="button" class="step" data-step="5" aria-label="Tempo plus 5">+5</button>
+    </div>
+    <input type="range" id="bpmSlider" min="30" max="200" step="1" value="80" aria-label="Tempo">
+  </section>
+
+  <section class="card" aria-label="Gap mode">
+    <h2>Gap mode (click bars / silent bars)</h2>
+    <div class="grid5" id="gapBtns">
+      <button type="button" data-gap="off">Off</button>
+      <button type="button" data-gap="2-2">2/2</button>
+      <button type="button" data-gap="1-3">1/3</button>
+      <button type="button" data-gap="1-7">1/7</button>
+      <button type="button" data-gap="custom" aria-label="Custom N bars on, M bars off">N/M</button>
+    </div>
+    <div class="custom" id="customBox">
+      <label>Click bars (N)<select id="gapOn"></select></label>
+      <label>Silent bars (M)<select id="gapOff"></select></label>
+    </div>
+    <p class="note" id="gapNote"></p>
+  </section>
+
+  <section class="card" aria-label="Subdivision">
+    <h2>Subdivision (quiet clicks between beats)</h2>
+    <div class="grid4" id="subBtns">
+      <button type="button" data-sub="1">Off</button>
+      <button type="button" data-sub="2">8ths</button>
+      <button type="button" data-sub="3" aria-label="Triplets">Trip</button>
+      <button type="button" data-sub="4">16ths</button>
+    </div>
+    <p class="note" id="subNote"></p>
+  </section>
+
+  <section class="card" aria-label="Beats per bar">
+    <h2>Beats per bar</h2>
+    <div class="grid6" id="bpbBtns"></div>
+  </section>
+
+  <section class="card" aria-label="Options">
+    <label class="toggle"><input type="checkbox" id="accent"> Accent beat 1</label>
+    <label class="toggle"><input type="checkbox" id="countIn"> One-bar count-in</label>
+    <label class="toggle"><input type="checkbox" id="backbeat"> Click on 2 &amp; 4 only</label>
+    <label class="toggle"><input type="checkbox" id="onePerBar"> One click per bar</label>
+    <label class="toggle"><input type="checkbox" id="showSilentBeats"> Show beats during silent bars</label>
+  </section>
+
+  <section class="card" aria-label="Volume">
+    <div class="vol"><span>Volume</span><input type="range" id="volume" min="0" max="100" step="1" aria-label="Volume"><output id="volOut"></output></div>
+  </section>
+
+  <p class="help">Spacebar starts and stops.</p>
+</main>
+
+<!-- Pure logic: no DOM, no audio. Testable in node (module.exports). -->
+<script id="logic">
+(function (root) {
+  'use strict';
+
+  var GAP_MODES = ['off', '2-2', '1-3', '1-7', 'custom'];
+  var PRESETS = { '2-2': [2, 2], '1-3': [1, 3], '1-7': [1, 7] };
+
+  function clampInt(v, lo, hi, fallback) {
+    if (v === null || v === undefined || v === '') return fallback;
+    var n = Math.round(Number(v));
+    if (!isFinite(n)) return fallback;
+    return Math.min(hi, Math.max(lo, n));
+  }
+
+  function bool(v, d) { return typeof v === 'boolean' ? v : d; }
+
+  // Full, valid settings object from anything (stored JSON, partial object, garbage).
+  function sanitize(raw) {
+    var r = (raw && typeof raw === 'object') ? raw : {};
+    var s = {
+      bpm: clampInt(r.bpm, 30, 200, 80),
+      beatsPerBar: clampInt(r.beatsPerBar, 2, 7, 4),
+      subdiv: [1, 2, 3, 4].indexOf(Number(r.subdiv)) >= 0 ? Number(r.subdiv) : 1,
+      accent: bool(r.accent, true),
+      gapMode: GAP_MODES.indexOf(r.gapMode) >= 0 ? r.gapMode : '2-2',
+      gapOn: clampInt(r.gapOn, 1, 16, 2),
+      gapOff: clampInt(r.gapOff, 1, 16, 2),
+      backbeat: bool(r.backbeat, false),
+      onePerBar: bool(r.onePerBar, false),
+      countIn: bool(r.countIn, true),
+      showSilentBeats: bool(r.showSilentBeats, false),
+      volume: clampInt(r.volume, 0, 100, 80)
+    };
+    if (s.backbeat && s.onePerBar) s.onePerBar = false; // mutually exclusive
+    return s;
+  }
+
+  // {on, off} bar counts, or null when gap mode is off (normal metronome).
+  function gapPattern(s) {
+    if (s.gapMode === 'off') return null;
+    var p = PRESETS[s.gapMode];
+    if (p) return { on: p[0], off: p[1] };
+    return { on: s.gapOn, off: s.gapOff };
+  }
+
+  // cycleBar: 0-based bar index counted from the start of the pattern (count-in excluded).
+  function barStatus(cycleBar, s) {
+    var p = gapPattern(s);
+    if (!p) return { on: true, barInCycle: cycleBar + 1, cycleLen: 0 };
+    var len = p.on + p.off;
+    var i = ((cycleBar % len) + len) % len;
+    return { on: i < p.on, barInCycle: i + 1, cycleLen: len };
+  }
+
+  // beat: 0-based beat within the bar. The count-in bar is always fully audible.
+  function beatAudible(cycleBar, beat, s, isCountIn) {
+    if (isCountIn) return true;
+    if (!barStatus(cycleBar, s).on) return false;
+    if (s.onePerBar) return beat === 0;
+    if (s.backbeat) return beat % 2 === 1; // beats 2, 4, 6 (1-based)
+    return true;
+  }
+
+  function isAccent(beat, s) { return !!s.accent && beat === 0; }
+
+  // Subdivision clicks: between every beat of an ON bar (and the count-in),
+  // whatever "2 & 4 only" / "one click per bar" say. Silent bars stay silent.
+  function subAudible(cycleBar, s, isCountIn) {
+    if (!(s.subdiv > 1)) return false;
+    if (isCountIn) return true;
+    return barStatus(cycleBar, s).on;
+  }
+  // Offsets (seconds after the beat) of the subdivision clicks for one beat.
+  function subOffsets(interval, subdiv) {
+    var out = [];
+    for (var i = 1; i < subdiv; i++) out.push(i * interval / subdiv);
+    return out;
+  }
+
+  // Sequencer position. bar -1 is the count-in bar.
+  function firstPosition(s) {
+    return { bar: s.countIn ? -1 : 0, beat: 0, beats: s.beatsPerBar };
+  }
+  function nextPosition(p, s) {
+    if (p.beat + 1 < p.beats) return { bar: p.bar, beat: p.beat + 1, beats: p.beats };
+    return { bar: p.bar + 1, beat: 0, beats: s.beatsPerBar }; // meter changes apply at the bar line
+  }
+
+  // Timeline: note k plays at origin + (k - originIndex) * interval.
+  // Times come from an integer counter, so there is no accumulated drift.
+  function makeTimeline(startTime, bpm) {
+    return { origin: startTime, originIndex: 0, interval: 60 / bpm };
+  }
+  function noteTime(tl, k) { return tl.origin + (k - tl.originIndex) * tl.interval; }
+
+  // Tempo change while playing. nextIndex = first note not yet scheduled.
+  // The new interval starts from the last scheduled note, so the very next gap
+  // already uses the new tempo. If that would put the next note in the past
+  // (or too close to now to schedule safely), keep the next note where the old
+  // grid had it and use the new interval after it.
+  function retempo(tl, nextIndex, bpm, now, margin) {
+    var interval = 60 / bpm;
+    if (nextIndex > 0) {
+      var last = nextIndex - 1;
+      var t = noteTime(tl, last);
+      var cand = { origin: t, originIndex: last, interval: interval };
+      if (now === undefined || noteTime(cand, nextIndex) >= now + (margin || 0)) return cand;
+    }
+    return { origin: noteTime(tl, nextIndex), originIndex: nextIndex, interval: interval };
+  }
+
+  // Tap tempo from tap timestamps in ms (ascending). Uses the last up to 6 taps.
+  function tapTempo(times) {
+    if (times.length < 2) return null;
+    var recent = times.slice(-6);
+    var avg = (recent[recent.length - 1] - recent[0]) / (recent.length - 1);
+    if (avg <= 0) return null;
+    return clampInt(60000 / avg, 30, 200, null);
+  }
+
+  var api = {
+    GAP_MODES: GAP_MODES, PRESETS: PRESETS, clampInt: clampInt, sanitize: sanitize,
+    gapPattern: gapPattern, barStatus: barStatus, beatAudible: beatAudible, isAccent: isAccent,
+    subAudible: subAudible, subOffsets: subOffsets,
+    firstPosition: firstPosition, nextPosition: nextPosition,
+    makeTimeline: makeTimeline, noteTime: noteTime, retempo: retempo, tapTempo: tapTempo
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.GapLogic = api;
+})(this);
+</script>
+
+<script id="app">
+(function () {
+  'use strict';
+  var L = window.GapLogic;
+  var KEY = 'gapclick.settings.v1';
+
+  // ---------- settings / storage ----------
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      return L.sanitize(raw ? JSON.parse(raw) : {});
+    } catch (e) { return L.sanitize({}); }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage blocked */ }
+  }
+  var S = load();
+
+  // ---------- audio ----------
+  var LOOKAHEAD = 0.1;   // seconds of audio scheduled ahead
+  var TICK_MS = 25;      // scheduler wake-up interval
+  var START_DELAY = 0.15;
+
+  var ctx = null, master = null, runGain = null;
+  var playing = false, timerId = null, worker = null, workerFailed = false;
+  var tl = null, k = 0, pos = null, cycleOrigin = 0, resetCycle = false;
+  var visQueue = [], rafId = 0, wakeLock = null;
+
+  function ensureAudio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+      master = ctx.createGain();
+      master.connect(ctx.destination);
+      applyVolume(true);
+    }
+    // Unlock on gesture: resume + a silent one-sample buffer.
+    try {
+      var b = ctx.createBuffer(1, 1, ctx.sampleRate);
+      var src = ctx.createBufferSource();
+      src.buffer = b; src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+    return ctx.resume ? ctx.resume() : Promise.resolve();
+  }
+
+  function applyVolume(immediate) {
+    if (!master) return;
+    var v = Math.pow(S.volume / 100, 2);
+    if (immediate) master.gain.value = v;
+    else master.gain.setTargetAtTime(v, ctx.currentTime, 0.015);
+  }
+
+  function scheduleClick(t, accent, sub) {
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(sub ? 660 : accent ? 1760 : 1046.5, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(sub ? 0.35 : accent ? 1.0 : 0.8, t + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (sub ? 0.035 : 0.05));
+    osc.connect(g);
+    g.connect(runGain);
+    osc.start(t);
+    osc.stop(t + 0.06);
+  }
+
+  // Process note k at the current position, then advance.
+  function step(withSound) {
+    var t = L.noteTime(tl, k);
+    var countIn = pos.bar < 0;
+    var cycleBar = pos.bar - cycleOrigin;
+    var st = countIn ? null : L.barStatus(cycleBar, S);
+    var audible = L.beatAudible(cycleBar, pos.beat, S, countIn);
+    if (withSound) {
+      if (audible) scheduleClick(t, L.isAccent(pos.beat, S));
+      if (L.subAudible(cycleBar, S, countIn)) {
+        L.subOffsets(tl.interval, S.subdiv).forEach(function (d) { scheduleClick(t + d, false, true); });
+      }
+      visQueue.push({
+        t: t, countIn: countIn, beat: pos.beat, beats: pos.beats, audible: audible,
+        on: countIn ? true : st.on, barInCycle: st ? st.barInCycle : 0, cycleLen: st ? st.cycleLen : 0
+      });
+    }
+    k++;
+    var prevBar = pos.bar;
+    pos = L.nextPosition(pos, S);
+    if (pos.bar !== prevBar && resetCycle) { cycleOrigin = Math.max(0, pos.bar); resetCycle = false; }
+  }
+
+  function tick() {
+    if (!playing || !ctx) return;
+    var now = ctx.currentTime;
+    // If the page was frozen and fell behind, skip missed notes silently (grid stays intact).
+    var guard = 0;
+    while (L.noteTime(tl, k) < now - 0.03 && guard++ < 100000) step(false);
+    while (L.noteTime(tl, k) < now + LOOKAHEAD) step(true);
+  }
+
+  function startTimer() {
+    if (!workerFailed) {
+      try {
+        if (!worker) {
+          var src = 'var id=null;onmessage=function(e){if(e.data==="start"){if(id)clearInterval(id);' +
+                    'id=setInterval(function(){postMessage(0)},' + TICK_MS + ');}else{clearInterval(id);id=null;}};';
+          var url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+          worker = new Worker(url);
+          worker.onmessage = tick;
+          worker.onerror = function () {
+            workerFailed = true; worker = null;
+            if (playing && !timerId) timerId = setInterval(tick, TICK_MS);
+          };
+        }
+        worker.postMessage('start');
+        return;
+      } catch (e) { workerFailed = true; worker = null; }
+    }
+    timerId = setInterval(tick, TICK_MS);
+  }
+  function stopTimer() {
+    if (worker) { try { worker.postMessage('stop'); } catch (e) {} }
+    if (timerId) { clearInterval(timerId); timerId = null; }
+  }
+
+  // ---------- transport ----------
+  function start() {
+    if (playing) return;
+    playing = true;
+    renderTransport();
+    var p;
+    try { p = ensureAudio(); } catch (e) { playing = false; renderTransport(); return; }
+    Promise.resolve(p).catch(function () {}).then(function () {
+      if (!playing) return;
+      runGain = ctx.createGain();
+      runGain.connect(master);
+      tl = L.makeTimeline(ctx.currentTime + START_DELAY, S.bpm);
+      k = 0;
+      pos = L.firstPosition(S);
+      cycleOrigin = 0; resetCycle = false;
+      visQueue = [];
+      tick();
+      startTimer();
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(frame);
+      requestWake();
+    });
+  }
+
+  function stop() {
+    if (!playing) return;
+    playing = false;
+    stopTimer();
+    if (runGain) { try { runGain.disconnect(); } catch (e) {} runGain = null; } // cuts already-queued clicks
+    visQueue = [];
+    cancelAnimationFrame(rafId);
+    releaseWake();
+    renderTransport();
+    renderIdle();
+  }
+
+  function toggle() { if (playing) stop(); else start(); }
+
+  // ---------- wake lock ----------
+  function requestWake() {
+    try {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || wakeLock) return;
+      navigator.wakeLock.request('screen').then(function (lock) {
+        if (!playing) { lock.release().catch(function () {}); return; }
+        wakeLock = lock;
+        lock.addEventListener('release', function () { wakeLock = null; });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function releaseWake() {
+    try { if (wakeLock) wakeLock.release().catch(function () {}); } catch (e) {}
+    wakeLock = null;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && playing) {
+      requestWake();
+      if (ctx && ctx.state !== 'running') ctx.resume().catch(function () {});
+    }
+  });
+
+  // ---------- display ----------
+  var el = function (id) { return document.getElementById(id); };
+  var barLine = el('barLine'), barState = el('barState'), beatsEl = el('beats');
+  var dots = [];
+
+  function buildDots(n) {
+    if (dots.length === n) return;
+    beatsEl.textContent = '';
+    dots = [];
+    for (var i = 0; i < n; i++) {
+      var d = document.createElement('div');
+      d.className = 'dot';
+      beatsEl.appendChild(d);
+      dots.push(d);
+    }
+  }
+
+  // Context time of the sample being heard right now (accounts for output latency).
+  function playhead() {
+    var lat = ctx.outputLatency || ctx.baseLatency || 0;
+    return ctx.currentTime - lat;
+  }
+
+  function frame() {
+    if (!playing) return;
+    if (ctx) {
+      var ph = playhead(), latest = null;
+      while (visQueue.length && visQueue[0].t <= ph) latest = visQueue.shift();
+      if (latest) renderBeat(latest);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function setState(text, cls) {
+    if (barState.textContent !== text) barState.textContent = text;
+    barState.className = cls;
+  }
+
+  function renderBeat(e) {
+    if (e.countIn) {
+      barLine.textContent = 'Count-in';
+      setState('COUNT-IN', 'countin');
+    } else {
+      barLine.textContent = e.cycleLen ? 'Bar ' + e.barInCycle + ' / ' + e.cycleLen : 'Bar ' + e.barInCycle;
+      setState(e.on ? 'ON' : 'SILENT', e.on ? 'on' : 'silent');
+    }
+    var showBeats = e.countIn || e.on || S.showSilentBeats;
+    beatsEl.classList.toggle('hidden', !showBeats);
+    buildDots(e.beats);
+    for (var i = 0; i < dots.length; i++) {
+      var lit = i === e.beat;
+      dots[i].className = 'dot' + (lit ? ' lit' : '') + (lit && i === 0 ? ' one' : '') + (lit && !e.audible ? ' quiet' : '');
+    }
+  }
+
+  function renderIdle() {
+    barLine.textContent = 'Bar –';
+    setState('READY', 'idle');
+    beatsEl.classList.remove('hidden');
+    buildDots(S.beatsPerBar);
+    for (var i = 0; i < dots.length; i++) dots[i].className = 'dot';
+  }
+
+  function renderTransport() {
+    var b = el('startBtn');
+    b.textContent = playing ? 'STOP' : 'START';
+    b.classList.toggle('playing', playing);
+  }
+
+  function gapNoteText() {
+    var p = L.gapPattern(S);
+    if (!p) return 'Normal metronome: every bar clicks.';
+    return p.on + (p.on === 1 ? ' bar' : ' bars') + ' with click, then ' + p.off + (p.off === 1 ? ' bar' : ' bars') + ' silent, repeating.';
+  }
+
+  function renderControls() {
+    el('bpmOut').textContent = S.bpm;
+    el('bpmSlider').value = S.bpm;
+    Array.prototype.forEach.call(document.querySelectorAll('#gapBtns button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.gap === S.gapMode));
+    });
+    el('customBox').classList.toggle('show', S.gapMode === 'custom');
+    el('gapOn').value = String(S.gapOn);
+    el('gapOff').value = String(S.gapOff);
+    el('gapNote').textContent = gapNoteText();
+    Array.prototype.forEach.call(document.querySelectorAll('#subBtns button'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.sub) === S.subdiv));
+    });
+    el('subNote').textContent = S.subdiv > 1
+      ? ['', '', '"1 &"', '"1 trip-let" (ta-ki-da)', '"1 e & a"'][S.subdiv] + ' — say it out loud. Silent bars stay silent.'
+      : 'Beats only.';
+    Array.prototype.forEach.call(document.querySelectorAll('#bpbBtns button'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.bpb) === S.beatsPerBar));
+    });
+    ['accent', 'countIn', 'backbeat', 'onePerBar', 'showSilentBeats'].forEach(function (id) { el(id).checked = S[id]; });
+    el('volume').value = S.volume;
+    el('volOut').textContent = S.volume;
+    if (!playing) renderIdle();
+  }
+
+  // ---------- controls ----------
+  function setBpm(v) {
+    var n = L.clampInt(v, 30, 200, S.bpm);
+    if (n === S.bpm) { renderControls(); return; }
+    S.bpm = n;
+    if (playing && tl && ctx) tl = L.retempo(tl, k, n, ctx.currentTime, 0.01);
+    el('bpmOut').textContent = n;
+    el('bpmSlider').value = n;
+    save();
+  }
+
+  function patternChanged() { if (playing) resetCycle = true; }
+
+  // ± buttons: tap = one step; hold = repeat.
+  var holdTimer = null, holdInterval = null;
+  function endHold() {
+    clearTimeout(holdTimer); clearInterval(holdInterval); holdTimer = holdInterval = null;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.step'), function (b) {
+    var d = Number(b.dataset.step);
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      endHold();
+      setBpm(S.bpm + d);
+      holdTimer = setTimeout(function () {
+        holdInterval = setInterval(function () { setBpm(S.bpm + d); }, 90);
+      }, 450);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, endHold); });
+    b.addEventListener('click', function (e) { if (e.detail === 0) setBpm(S.bpm + d); }); // keyboard activation
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+
+  // Tap tempo
+  var taps = [];
+  function tap() {
+    var now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now);
+    if (taps.length > 8) taps.shift();
+    var bpm = L.tapTempo(taps);
+    if (bpm) setBpm(bpm);
+  }
+  var tapBtn = el('tapBtn');
+  tapBtn.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault(); tap();
+  });
+  tapBtn.addEventListener('click', function (e) { if (e.detail === 0) tap(); });
+  tapBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  el('bpmSlider').addEventListener('input', function (e) { setBpm(e.target.value); });
+
+  // Gap mode
+  Array.prototype.forEach.call(document.querySelectorAll('#gapBtns button'), function (b) {
+    b.addEventListener('click', function () {
+      if (S.gapMode === b.dataset.gap) return;
+      S.gapMode = b.dataset.gap; patternChanged(); save(); renderControls();
+    });
+  });
+  ['gapOn', 'gapOff'].forEach(function (id) {
+    var sel = el(id);
+    for (var i = 1; i <= 16; i++) {
+      var o = document.createElement('option'); o.value = String(i); o.textContent = String(i); sel.appendChild(o);
+    }
+    sel.addEventListener('change', function () {
+      S[id] = L.clampInt(sel.value, 1, 16, S[id]); patternChanged(); save(); renderControls();
+    });
+  });
+
+  // Subdivision (takes effect from the next beat)
+  el('subBtns').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.subdiv = Number(b.dataset.sub); save(); renderControls();
+  });
+
+  // Beats per bar
+  var bpbBox = el('bpbBtns');
+  for (var n = 2; n <= 7; n++) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.dataset.bpb = String(n); b.textContent = String(n);
+    b.setAttribute('aria-label', n + ' beats per bar');
+    bpbBox.appendChild(b);
+  }
+  bpbBox.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.beatsPerBar = Number(b.dataset.bpb); save(); renderControls();
+  });
+
+  // Toggles
+  ['accent', 'countIn', 'backbeat', 'onePerBar', 'showSilentBeats'].forEach(function (id) {
+    el(id).addEventListener('change', function (e) {
+      S[id] = e.target.checked;
+      if (id === 'backbeat' && S.backbeat) S.onePerBar = false;
+      if (id === 'onePerBar' && S.onePerBar) S.backbeat = false;
+      save(); renderControls();
+    });
+  });
+
+  // Volume
+  el('volume').addEventListener('input', function (e) {
+    S.volume = L.clampInt(e.target.value, 0, 100, S.volume);
+    el('volOut').textContent = S.volume;
+    applyVolume(false); save();
+  });
+
+  // Start / Stop
+  el('startBtn').addEventListener('click', toggle);
+
+  // Spacebar toggles (not while a select is focused).
+  function isSpace(e) { return e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar'; }
+  document.addEventListener('keydown', function (e) {
+    if (!isSpace(e) || e.ctrlKey || e.altKey || e.metaKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && /^(text|number|search)$/.test(t.type)))) return;
+    e.preventDefault();
+    if (!e.repeat) toggle();
+  });
+  document.addEventListener('keyup', function (e) {
+    var t = e.target;
+    if (isSpace(e) && !(t && t.tagName === 'SELECT')) e.preventDefault(); // stop buttons/checkboxes also activating
+  });
+
+  renderControls();
+  renderTransport();
+})();
+</script>
+</body>
+</html>
